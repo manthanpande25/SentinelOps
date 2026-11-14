@@ -1,28 +1,25 @@
 
 import { useEffect, useState } from "react";
-import { connectSocket } from "../services/socket";
+import { useAuth } from "../context/AuthContext";
 
-const useSocket = (token) => {
-  const [socket, setSocket] = useState(null);
+const useSocket = () => {
+  const { socket } = useAuth();
   const [latestIncident, setLatestIncident] = useState(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!socket) return;
 
-    const socketConnection = connectSocket(token);
-
-    setSocket(socketConnection);
-
-    socketConnection.on("incident:updated", (incident) => {
+    const handleIncidentUpdate = (incident) => {
       console.log("Real-time incident received:", incident);
       setLatestIncident(incident);
-    });
+    };
+
+    socket.on("incident:updated", handleIncidentUpdate);
 
     return () => {
-      socketConnection.disconnect();
-      setSocket(null);
+      socket.off("incident:updated", handleIncidentUpdate);
     };
-  }, [token]);
+  }, [socket]);
 
   return { socket, latestIncident };
 };

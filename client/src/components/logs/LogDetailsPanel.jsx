@@ -132,6 +132,49 @@ function LogDetailsPanel({ log, onClose }) {
             </div>
           </section>
 
+
+
+{/* SDK Information */}
+<section className="space-y-3">
+  <div className="flex items-center gap-2">
+    <Terminal size={15} className="text-accent" />
+    <h3 className="text-xs font-semibold text-primary">
+      SDK Information
+    </h3>
+  </div>
+
+  <div className="grid grid-cols-2 gap-3">
+    <div className="rounded-lg border border-border bg-canvas p-3">
+      <p className="text-[10px] text-muted">SDK Name</p>
+      <p className="mt-2 break-all text-xs font-medium text-primary">
+        {log.metadata?.sdkName || "Not provided"}
+      </p>
+    </div>
+
+    <div className="rounded-lg border border-border bg-canvas p-3">
+      <p className="text-[10px] text-muted">SDK Version</p>
+      <p className="mt-2 text-xs font-medium text-primary">
+        {log.metadata?.sdkVersion || "Not provided"}
+      </p>
+    </div>
+
+    <div className="rounded-lg border border-border bg-canvas p-3">
+      <p className="text-[10px] text-muted">Runtime</p>
+      <p className="mt-2 text-xs font-medium text-primary">
+        {log.metadata?.runtime || "Not provided"}
+      </p>
+    </div>
+
+    <div className="rounded-lg border border-border bg-canvas p-3">
+      <p className="text-[10px] text-muted">Runtime Version</p>
+      <p className="mt-2 break-all text-xs font-medium text-primary">
+        {log.metadata?.runtimeVersion || "Not provided"}
+      </p>
+    </div>
+  </div>
+</section>
+
+
           {/* Request information */}
           <section className="space-y-3">
             <div className="flex items-center gap-2">

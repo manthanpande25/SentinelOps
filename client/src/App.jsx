@@ -5,6 +5,11 @@ import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
 import Dashboard from "./pages/Dashboard";
 import LogsExplorer from "./pages/LogsExplorer";
+import Applications from "./pages/Applications";
+import ApplicationDetails from "./pages/ApplicationDetails";
+import Incidents from "./pages/Incidents";
+import Analytics from "./pages/Analytics";
+import Settings from "./pages/Settings";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -40,6 +45,44 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/incidents"
+          element={
+            <ProtectedRoute>
+              <Incidents />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute>
+              <Analytics />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/applications"
+          element={
+            <ProtectedRoute>
+              <Applications />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/applications/:id"
+          element={
+            <ProtectedRoute>
+              <ApplicationDetails />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="/settings" element={<Settings />} />
       </Routes>
     </BrowserRouter>
   );

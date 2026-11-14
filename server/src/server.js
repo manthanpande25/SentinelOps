@@ -14,6 +14,10 @@ import applicationRoutes from "./routes/applicationRoutes.js";
 import logRoutes from "./routes/logRoutes.js";
 import incidentRoutes from "./routes/incidentRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
+import serviceRoutes from "./routes/serviceRoutes.js";
+import integrationRoutes from "./routes/integrationRoutes.js";
+import analyticsRoutes from "./routes/analyticsRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 
 dotenv.config();
 
@@ -29,9 +33,14 @@ app.use(morgan("dev"));
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/applications", applicationRoutes);
+app.use("/api/v1/services", serviceRoutes);
 app.use("/api/v1/logs", logRoutes);
 app.use("/api/v1/incidents", incidentRoutes);
+app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/ai", aiRoutes);
+app.use("/api/v1/integrations", integrationRoutes);
+app.use("/api/v1/settings", settingsRoutes);
+
 
 // Start server
 const startServer = async () => {

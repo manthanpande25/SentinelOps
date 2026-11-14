@@ -93,8 +93,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const token = localStorage.getItem("sentinel_token");
-const { latestIncident } = useSocket(token);
+  const { latestIncident } = useSocket();
 
   const fetchDashboardData = useCallback(async (manual = false) => {
     if (manual) {

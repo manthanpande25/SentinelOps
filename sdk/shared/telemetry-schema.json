@@ -1,0 +1,60 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelops.dev/schemas/telemetry-log-1.0.0.json",
+  "title": "SentinelOps Telemetry Log",
+  "description": "A single log event accepted by the SentinelOps Node.js SDK batch ingestion transport.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["level", "message", "timestamp"],
+  "properties": {
+    "level": {
+      "type": "string",
+      "enum": ["DEBUG", "INFO", "WARN", "ERROR", "FATAL"]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "errorType": {
+      "type": ["string", "null"]
+    },
+    "stackTrace": {
+      "type": ["string", "null"]
+    },
+    "source": {
+      "type": ["string", "null"]
+    },
+    "request": {
+      "type": ["object", "null"]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sdkName",
+        "sdkVersion",
+        "runtime",
+        "runtimeVersion"
+      ],
+      "properties": {
+        "sdkName": {
+          "type": "string"
+        },
+        "sdkVersion": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "runtimeVersion": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

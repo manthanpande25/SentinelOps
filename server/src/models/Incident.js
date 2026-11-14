@@ -7,81 +7,105 @@ const incidentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Application",
       required: true,
-      index: true
+      index: true,
+    },
+
+    serviceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Service",
+      default: null,
+      index: true,
+    },
+
+    // Resolved from the authenticated integration credential.
+    // Null supports legacy application-level credentials.
+    environment: {
+      type: String,
+      enum: ["development", "staging", "production"],
+      default: null,
+      index: true,
     },
 
     fingerprint: {
       type: String,
-      required: true
+      required: true,
     },
 
     title: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
 
     errorType: {
       type: String,
-      default: "UnknownError"
+      default: "UnknownError",
     },
 
     severity: {
       type: String,
       enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
-      default: "MEDIUM"
+      default: "MEDIUM",
     },
 
     status: {
       type: String,
       enum: ["OPEN", "INVESTIGATING", "RESOLVED", "IGNORED"],
-      default: "OPEN"
+      default: "OPEN",
     },
 
     occurrenceCount: {
       type: Number,
-      default: 1
+      default: 1,
     },
 
     firstSeen: {
       type: Date,
-      default: Date.now
+      default: Date.now,
     },
 
     lastSeen: {
       type: Date,
-      default: Date.now
+      default: Date.now,
     },
 
     relatedLogIds: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Log"
-      }
-    ]
+        ref: "Log",
+      },
+    ],
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
 
-// Find incidents belonging to an application
 incidentSchema.index({
   applicationId: 1,
-  lastSeen: -1
+  lastSeen: -1,
 });
 
-// Prevent duplicate active incidents for the same error
+incidentSchema.index({
+  applicationId: 1,
+  serviceId: 1,
+  environment: 1,
+  lastSeen: -1,
+});
+
+// Active incidents must be unique for the same
+// application, service and environment-specific fingerprint.
 incidentSchema.index(
   {
     applicationId: 1,
-    fingerprint: 1
+    serviceId: 1,
+    fingerprint: 1,
   },
   {
     unique: true,
     partialFilterExpression: {
-      status: { $in: ["OPEN", "INVESTIGATING"] }
-    }
+      status: { $in: ["OPEN", "INVESTIGATING"] },
+    },
   }
 );
 

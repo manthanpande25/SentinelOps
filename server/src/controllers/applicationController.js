@@ -122,7 +122,7 @@ export const getApplicationById = async (req, res) => {
 export const updateApplication = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, environment, technology } = req.body;
+    const { name, environment, technology, isActive } = req.body;
 
     // Allow only specific fields to be updated
     const updates = {};
@@ -130,6 +130,8 @@ export const updateApplication = async (req, res) => {
     if (name !== undefined) updates.name = name;
     if (environment !== undefined) updates.environment = environment;
     if (technology !== undefined) updates.technology = technology;
+
+    if (isActive !== undefined) updates.isActive = isActive;
 
     // Prevent empty updates
     if (Object.keys(updates).length === 0) {

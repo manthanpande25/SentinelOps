@@ -1,0 +1,27 @@
+
+{
+  "name": "sentinelops",
+  "version": "1.0.0",
+  "description": "Official SentinelOps SDK for Node.js application monitoring",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src/",
+    "shared/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "sentinelops",
+    "monitoring",
+    "logging",
+    "error-tracking",
+    "observability"
+  ],
+  "license": "MIT"
+}

@@ -1,32 +1,29 @@
 
 import { useEffect, useState } from "react";
-import { connectSocket } from "../services/socket";
+import { useAuth } from "../context/AuthContext";
 
-const useLiveLogs = (token) => {
-  const [socket, setSocket] = useState(null);
+const useLiveLogs = () => {
+  const { socket } = useAuth();
   const [liveLogs, setLiveLogs] = useState([]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!socket) return;
 
-    const socketConnection = connectSocket(token);
-
-    setSocket(socketConnection);
-
-    socketConnection.on("log:created", (log) => {
+    const handleNewLog = (log) => {
       console.log("New live log received:", log);
 
       setLiveLogs((previousLogs) => [
         log,
         ...previousLogs,
       ]);
-    });
+    };
+
+    socket.on("log:created", handleNewLog);
 
     return () => {
-      socketConnection.disconnect();
-      setSocket(null);
+      socket.off("log:created", handleNewLog);
     };
-  }, [token]);
+  }, [socket]);
 
   return { socket, liveLogs };
 };

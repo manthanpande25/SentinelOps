@@ -1,36 +1,58 @@
 
 import api from "../services/api";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState
+} from "react";
+import { connectSocket } from "../services/socket";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [socket, setSocket] = useState(null);
 
   useEffect(() => {
-  const restoreSession = async () => {
+    const restoreSession = async () => {
+      const token = localStorage.getItem("sentinel_token");
+
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await api.get("/auth/me");
+        setUser(response.data.user);
+      } catch (error) {
+        localStorage.removeItem("sentinel_token");
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
+
+  useEffect(() => {
     const token = localStorage.getItem("sentinel_token");
 
-    if (!token) {
-      setLoading(false);
+    if (!user || !token) {
+      setSocket(null);
       return;
     }
 
-    try {
-      const response = await api.get("/auth/me");
-      setUser(response.data.user);
-    } catch (error) {
-      localStorage.removeItem("sentinel_token");
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const socketConnection = connectSocket(token);
+    setSocket(socketConnection);
 
-  restoreSession();
-}, []);
-  
+    return () => {
+      socketConnection.disconnect();
+    };
+  }, [user]);
 
   const login = async (email, password) => {
     setLoading(true);
@@ -83,14 +105,30 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUser = (updatedUser) => {
+    setUser((previous) => ({
+      ...previous,
+      ...updatedUser
+    }));
+  };
+
   const logout = () => {
     localStorage.removeItem("sentinel_token");
     setUser(null);
+    setSocket(null);
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, logout }}
+      value={{
+        user,
+        loading,
+        socket,
+        login,
+        signup,
+        logout,
+        updateUser
+      }}
     >
       {children}
     </AuthContext.Provider>
