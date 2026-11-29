@@ -6,9 +6,14 @@ import Application from "../models/Application.js";
 let io;
 
 export const initializeSocket = (httpServer) => {
+  const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    "http://localhost:5173"
+  ].filter(Boolean);
+
   io = new Server(httpServer, {
     cors: {
-      origin: "http://localhost:5173",
+      origin: allowedOrigins,
       methods: ["GET", "POST"],
       credentials: true
     }
@@ -37,13 +42,11 @@ export const initializeSocket = (httpServer) => {
     console.log("Authenticated client connected:", socket.id);
 
     try {
-      // Find applications belonging to this user
       const applications = await Application.find({
         userId: socket.userId,
         isActive: true
       }).select("_id");
 
-      // Join only authorized application rooms
       for (const application of applications) {
         socket.join(`application:${application._id}`);
       }

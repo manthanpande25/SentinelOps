@@ -23,9 +23,19 @@ dotenv.config();
 
 const app = express();
 
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  "http://localhost:5173"
+].filter(Boolean);
+
 // Security and request middleware
 app.use(helmet());
-app.use(cors());
+
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true
+}));
+
 app.use(express.json());
 app.use(morgan("dev"));
 
@@ -41,7 +51,6 @@ app.use("/api/v1/ai", aiRoutes);
 app.use("/api/v1/integrations", integrationRoutes);
 app.use("/api/v1/settings", settingsRoutes);
 
-
 // Start server
 const startServer = async () => {
   try {
@@ -51,12 +60,13 @@ const startServer = async () => {
 
     const httpServer = http.createServer(app);
 
-initializeSocket(httpServer);
+    initializeSocket(httpServer);
 
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log("Socket.IO initialized successfully");
-});
+    httpServer.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running on port ${PORT}`);
+      console.log("Socket.IO initialized successfully");
+    });
+
   } catch (error) {
     console.error("Server startup failed:", error.message);
     process.exit(1);
