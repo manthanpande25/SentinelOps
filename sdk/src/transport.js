@@ -179,6 +179,18 @@ const flushQueue = () => {
   return flushPromise;
 };
 
+
+export const startTransport = () => {
+  if (queue.length > 0 || flushPromise) {
+    throw new Error(
+      "SentinelOps: Cannot restart transport while logs are pending."
+    );
+  }
+
+  isShutdown = false;
+};
+
+
 export const sendEvent = (event) => {
   if (isShutdown) {
     return Promise.reject(
@@ -236,3 +248,15 @@ export const stopTransport = async () => {
 export const getStats = () => ({
   ...stats,
 });
+
+
+export const resetTransport = () => {
+  if (flushPromise || queue.length > 0) {
+    throw new Error(
+      "SentinelOps: Cannot reinitialize while previous logs are pending."
+    );
+  }
+
+  clearFlushTimer();
+  isShutdown = false;
+};

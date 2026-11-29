@@ -8,37 +8,54 @@ import { investigateIncident } from "../services/aiService.js";
 
 // Get all incidents belonging to the logged-in user
 
+
 export const getIncidents = async (req, res) => {
   try {
-    const { environment } = req.query;
-
-    const allowedEnvironments = [
-      "development",
-      "staging",
-      "production"
-    ];
-
-    if (
-      environment &&
-      !allowedEnvironments.includes(environment)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid environment filter."
-      });
-    }
+    const { environment, applicationId } = req.query;
 
     const applications = await Application.find({
-      userId: req.userId
+      userId: req.userId,
     }).select("_id");
 
-    const applicationIds = applications.map(app => app._id);
+    const applicationIds = applications.map((app) => app._id);
+
+    let allowedApplicationIds = applicationIds;
+
+    // Validate selected application ownership.
+    if (applicationId) {
+      const selectedApplication = applicationIds.find(
+        (appId) => String(appId) === applicationId
+      );
+
+      if (!selectedApplication) {
+        return res.status(404).json({
+          success: false,
+          message: "Application not found.",
+        });
+      }
+
+      allowedApplicationIds = [selectedApplication];
+    }
 
     const filter = {
-      applicationId: { $in: applicationIds }
+      applicationId: { $in: allowedApplicationIds },
     };
 
+    // Validate and apply environment filter.
     if (environment) {
+      const allowedEnvironments = [
+        "development",
+        "staging",
+        "production",
+      ];
+
+      if (!allowedEnvironments.includes(environment)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid environment.",
+        });
+      }
+
       filter.environment = environment;
     }
 
@@ -49,19 +66,19 @@ export const getIncidents = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      total: incidents.length,
-      incidents
+      count: incidents.length,
+      incidents,
     });
-
   } catch (error) {
     console.error("Get incidents error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch incidents."
+      message: "Failed to fetch incidents.",
     });
   }
 };
+
 
 
 // Get a single incident with its related logs

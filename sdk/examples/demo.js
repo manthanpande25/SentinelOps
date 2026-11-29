@@ -1,39 +1,25 @@
 
-import SentinelOps from "sentinelops";
-
-const { SENTINELOPS_API_KEY, SENTINELOPS_ENDPOINT } = process.env;
-
-if (!SENTINELOPS_API_KEY || !SENTINELOPS_ENDPOINT) {
-  throw new Error(
-    "Set SENTINELOPS_API_KEY and SENTINELOPS_ENDPOINT before running."
-  );
-}
+import SentinelOps from "../src/index.js";
 
 SentinelOps.init({
-  apiKey: SENTINELOPS_API_KEY,
-  endpoint: SENTINELOPS_ENDPOINT,
-
-  onError: (error, details) => {
-    console.error("SentinelOps delivery issue:", error.message, details);
-  },
+  apiKey: "sop_sec_d7db739d181e8904_0ce22a40d8e808b0dd87877fddee21bfac676dc18b1dd764176c7729188a4bd3",
+  endpoint: "http://localhost:5000/api/v1/logs/ingest",
 });
 
-SentinelOps.enableAutoCapture();
+console.log("Initialized:", SentinelOps.isInitialized());
 
-try {
-  await SentinelOps.logger.info(
-    "SentinelOps SDK connection test successful",
-    { source: "demo.js" }
-  );
+await SentinelOps.logger.info("First SDK test");
 
-  await SentinelOps.captureException(
-    new Error("Example captured exception"),
-    { source: "demo.js" }
-  );
+await SentinelOps.shutdown();
 
-  await SentinelOps.flush();
+console.log("After shutdown:", SentinelOps.isInitialized());
 
-  console.log("SDK statistics:", SentinelOps.getStats());
-} finally {
-  await SentinelOps.shutdown();
-}
+// Test reinitialization
+SentinelOps.init({
+  apiKey: "sop_sec_d7db739d181e8904_0ce22a40d8e808b0dd87877fddee21bfac676dc18b1dd764176c7729188a4bd3",
+  endpoint: "http://localhost:5000/api/v1/logs/ingest",
+});
+
+console.log("Reinitialized:", SentinelOps.isInitialized());
+
+await SentinelOps.shutdown();

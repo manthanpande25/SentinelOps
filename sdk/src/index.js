@@ -1,5 +1,10 @@
 
-import { init, isInitialized } from "./client.js";
+import {
+  init as initializeClient,
+  isInitialized,
+  clearClientConfig,
+} from "./client.js";
+
 import logger from "./logger.js";
 
 import {
@@ -10,12 +15,22 @@ import {
 import {
   flush,
   stopTransport,
+  startTransport,
   getStats,
 } from "./transport.js";
 
+const init = (options) => {
+  initializeClient(options);
+  startTransport();
+};
+
 const shutdown = async () => {
   disableAutoCapture();
+
+  if (!isInitialized()) return;
+
   await stopTransport();
+  clearClientConfig();
 };
 
 const SentinelOps = {

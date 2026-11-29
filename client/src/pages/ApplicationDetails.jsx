@@ -19,6 +19,10 @@ import {
   Trash2,
   Terminal,
   X,
+  Activity,
+AlertTriangle,
+FileText,
+Clock,
 } from "lucide-react";
 
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -69,6 +73,15 @@ const integrations = integrationsByService[selectedServiceId] || [];
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Application workspace data
+const [selectedEnvironment, setSelectedEnvironment] = useState("all");
+const [selectedRange, setSelectedRange] = useState("7d");
+
+const [analytics, setAnalytics] = useState(null);
+const [recentLogs, setRecentLogs] = useState([]);
+const [incidents, setIncidents] = useState([]);
+
+const [workspaceDataLoading, setWorkspaceDataLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState("services");
 
@@ -144,6 +157,85 @@ const fetchIntegrations = async (serviceId) => {
   }
 };
 
+
+
+const fetchApplicationData = async () => {
+  try {
+    setWorkspaceDataLoading(true);
+
+    const params = {
+      applicationId: id,
+      ...(selectedEnvironment !== "all"
+        ? { environment: selectedEnvironment }
+        : {}),
+    };
+
+    const results = await Promise.allSettled([
+      api.get("/analytics", {
+        params: {
+          ...params,
+          range: selectedRange,
+        },
+      }),
+
+      api.get("/logs", {
+        params: {
+          ...params,
+          limit: 6,
+          page: 1,
+        },
+      }),
+
+      api.get("/incidents", {
+        params,
+      }),
+    ]);
+
+    const [analyticsResult, logsResult, incidentsResult] = results;
+
+    if (analyticsResult.status === "fulfilled") {
+      setAnalytics(analyticsResult.value.data);
+    } else {
+      console.error(
+        "Application analytics error:",
+        analyticsResult.reason
+      );
+    }
+
+    if (logsResult.status === "fulfilled") {
+      setRecentLogs(logsResult.value.data.logs || []);
+    } else {
+      console.error(
+        "Application logs error:",
+        logsResult.reason
+      );
+    }
+
+    if (incidentsResult.status === "fulfilled") {
+      setIncidents(
+        incidentsResult.value.data.incidents || []
+      );
+    } else {
+      console.error(
+        "Application incidents error:",
+        incidentsResult.reason
+      );
+    }
+  } catch (err) {
+    console.error("Application workspace error:", err);
+
+    setError(
+      getErrorMessage(
+        err,
+        "Failed to load application monitoring data."
+      )
+    );
+  } finally {
+    setWorkspaceDataLoading(false);
+  }
+};
+
+
   const loadWorkspace = async () => {
     try {
       setLoading(true);
@@ -160,6 +252,11 @@ const fetchIntegrations = async (serviceId) => {
   useEffect(() => {
     loadWorkspace();
   }, [id]);
+
+
+  useEffect(() => {
+  fetchApplicationData();
+}, [id, selectedEnvironment, selectedRange]);
 
   useEffect(() => {
     fetchIntegrations(selectedServiceId);
@@ -442,10 +539,12 @@ SentinelOps.logger.info("Application started");`
   };
 
   const tabs = [
-    { id: "services", label: "Services", icon: Layers3 },
-    { id: "overview", label: "Overview", icon: Box },
-    { id: "setup", label: "SDK Setup", icon: Code2 },
-  ];
+  { id: "overview", label: "Overview", icon: Box },
+  { id: "services", label: "Services", icon: Layers3 },
+  { id: "logs", label: "Logs", icon: FileText },
+  { id: "incidents", label: "Incidents", icon: AlertTriangle },
+  { id: "setup", label: "SDK Setup", icon: Code2 },
+];
 
   if (loading) {
     return (
@@ -565,64 +664,428 @@ SentinelOps.logger.info("Application started");`
           })}
         </div>
 
-        {activeTab === "overview" && (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: "Services", value: services.length, icon: Layers3 },
-              {
-                label: "Integrations",
-                value: integrations.length,
-                icon: Globe,
-              },
-              {
-                label: "Active Services",
-                value: services.filter((s) => s.isActive).length,
-                icon: ShieldCheck,
-              },
-              {
-                label: "Application Status",
-                value: application.isActive ? "Active" : "Inactive",
-                icon: Server,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
 
-              return (
-                <div
-                  key={item.label}
-                  className="rounded-xl border border-slate-800 bg-[#101827] p-5"
+
+
+{activeTab === "overview" && (
+  <section className="space-y-6">
+    {/* Filters */}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">Application Overview</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Monitoring summary for {application.name}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <select
+          value={selectedEnvironment}
+          onChange={(event) => setSelectedEnvironment(event.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#101827] px-3 py-2 text-sm text-slate-300"
+        >
+          <option value="all">All environments</option>
+          {environments.map((environment) => (
+            <option key={environment} value={environment}>
+              {environment}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedRange}
+          onChange={(event) => setSelectedRange(event.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#101827] px-3 py-2 text-sm text-slate-300"
+        >
+          <option value="24h">Last 24 hours</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+        </select>
+
+        <button
+          onClick={fetchApplicationData}
+          disabled={workspaceDataLoading}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+        >
+          <RefreshCw
+            size={15}
+            className={workspaceDataLoading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    {/* Metrics */}
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {[
+        {
+          label: "Total Logs",
+          value: analytics?.overview?.totalLogs ?? 0,
+          icon: FileText,
+          color: "text-blue-400",
+        },
+        {
+          label: "Total Errors",
+          value: analytics?.overview?.totalErrors ?? 0,
+          icon: AlertTriangle,
+          color: "text-red-400",
+        },
+        {
+          label: "Error Rate",
+          value: `${analytics?.overview?.errorRate ?? 0}%`,
+          icon: Activity,
+          color: "text-amber-400",
+        },
+        {
+          label: "Total Incidents",
+          value: analytics?.overview?.totalIncidents ?? incidents.length,
+          icon: ShieldCheck,
+          color: "text-purple-400",
+        },
+      ].map((metric) => {
+        const Icon = metric.icon;
+
+        return (
+          <div
+            key={metric.label}
+            className="rounded-xl border border-slate-800 bg-[#101827] p-5"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-slate-400">{metric.label}</p>
+              <Icon size={19} className={metric.color} />
+            </div>
+
+            <p className="mt-4 text-3xl font-semibold">
+              {metric.value}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+
+    {/* Recent Activity */}
+    <div className="grid gap-5 xl:grid-cols-2">
+      <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#101827]">
+        <div className="flex items-center justify-between border-b border-slate-800 p-5">
+          <h3 className="font-semibold">Recent Logs</h3>
+          <button
+            onClick={() => setActiveTab("logs")}
+            className="text-sm text-blue-400 hover:text-blue-300"
+          >
+            View all
+          </button>
+        </div>
+
+        {recentLogs.length === 0 ? (
+          <p className="p-8 text-center text-sm text-slate-400">
+            No logs received yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-800">
+            {recentLogs.slice(0, 5).map((log) => (
+              <div key={log._id} className="space-y-2 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`text-xs font-semibold ${
+                    ["ERROR", "FATAL"].includes(log.level)
+                      ? "text-red-400"
+                      : log.level === "WARN"
+                        ? "text-amber-400"
+                        : "text-blue-400"
+                  }`}>
+                    {log.level || "INFO"}
+                  </span>
+
+                  <span className="text-xs text-slate-500">
+                    {log.timestamp
+                      ? new Date(log.timestamp).toLocaleString()
+                      : "Time unavailable"}
+                  </span>
+                </div>
+
+                <p className="break-words text-sm text-slate-300">
+                  {log.message || "No message"}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#101827]">
+        <div className="flex items-center justify-between border-b border-slate-800 p-5">
+          <h3 className="font-semibold">Recent Incidents</h3>
+          <button
+            onClick={() => setActiveTab("incidents")}
+            className="text-sm text-blue-400 hover:text-blue-300"
+          >
+            View all
+          </button>
+        </div>
+
+        {incidents.length === 0 ? (
+          <p className="p-8 text-center text-sm text-slate-400">
+            No incidents detected.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-800">
+            {incidents.slice(0, 5).map((incident) => (
+              <div key={incident._id} className="space-y-2 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="truncate text-sm font-medium">
+                    {incident.title || "Untitled incident"}
+                  </p>
+                  <span className="shrink-0 text-xs text-amber-400">
+                    {incident.severity || "UNKNOWN"}
+                  </span>
+                </div>
+
+                <p className="text-xs capitalize text-slate-500">
+                  {incident.status || "open"} · {incident.environment || "unknown"}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+
+    {/* Application Information */}
+    <div className="rounded-xl border border-slate-800 bg-[#101827] p-5">
+      <h3 className="font-semibold">Application Information</h3>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-xs text-slate-500">Application Name</p>
+          <p className="mt-1 text-sm">{application.name}</p>
+        </div>
+
+        <div>
+          <p className="text-xs text-slate-500">Status</p>
+          <p className="mt-1 text-sm">
+            {application.isActive ? "Active" : "Inactive"}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-slate-500">Services</p>
+          <p className="mt-1 text-sm">{services.length}</p>
+        </div>
+
+        <div>
+          <p className="text-xs text-slate-500">Integrations</p>
+          <p className="mt-1 text-sm">
+            {Object.values(integrationsByService).flat().length}
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+)}
+
+
+{activeTab === "logs" && (
+  <section className="space-y-5">
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 className="text-lg font-semibold">Application Logs</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Recent log events received from this application.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <select
+          value={selectedEnvironment}
+          onChange={(event) => setSelectedEnvironment(event.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#101827] px-3 py-2 text-sm text-slate-300"
+        >
+          <option value="all">All environments</option>
+          {environments.map((environment) => (
+            <option key={environment} value={environment}>
+              {environment}
+            </option>
+          ))}
+        </select>
+
+        <button
+          onClick={fetchApplicationData}
+          disabled={workspaceDataLoading}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={15}
+            className={workspaceDataLoading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#101827]">
+      {recentLogs.length === 0 ? (
+        <div className="p-10 text-center">
+          <FileText size={30} className="mx-auto text-slate-500" />
+          <h3 className="mt-3 font-medium">No logs found</h3>
+          <p className="mt-1 text-sm text-slate-400">
+            Send logs from an integration or change the environment filter.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-slate-800">
+          {recentLogs.map((log) => (
+            <div key={log._id} className="space-y-3 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-md px-2 py-1 text-xs font-medium ${
+                      ["ERROR", "FATAL"].includes(log.level)
+                        ? "bg-red-500/10 text-red-400"
+                        : log.level === "WARN"
+                          ? "bg-amber-500/10 text-amber-400"
+                          : "bg-slate-700/60 text-slate-300"
+                    }`}
+                  >
+                    {log.level || "INFO"}
+                  </span>
+
+                  <span className="rounded-md bg-slate-800 px-2 py-1 text-xs capitalize text-slate-400">
+                    {log.environment || "unknown"}
+                  </span>
+                </div>
+
+                <span className="text-xs text-slate-500">
+                  {log.timestamp
+                    ? new Date(log.timestamp).toLocaleString()
+                    : "Time unavailable"}
+                </span>
+              </div>
+
+              <p className="break-words text-sm leading-6 text-slate-200">
+                {log.message || "No log message"}
+              </p>
+
+              {log.serviceId?.name && (
+                <p className="text-xs text-slate-500">
+                  Service: {log.serviceId.name}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+
+    <p className="text-xs text-slate-500">
+      Showing the latest 6 logs returned by the application logs endpoint.
+    </p>
+  </section>
+)}
+
+
+{activeTab === "incidents" && (
+  <section className="space-y-5">
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 className="text-lg font-semibold">Application Incidents</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Incidents detected from this application's error logs.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <select
+          value={selectedEnvironment}
+          onChange={(event) => setSelectedEnvironment(event.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#101827] px-3 py-2 text-sm text-slate-300"
+        >
+          <option value="all">All environments</option>
+          {environments.map((environment) => (
+            <option key={environment} value={environment}>
+              {environment}
+            </option>
+          ))}
+        </select>
+
+        <button
+          onClick={fetchApplicationData}
+          disabled={workspaceDataLoading}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={15}
+            className={workspaceDataLoading ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    {incidents.length === 0 ? (
+      <div className="rounded-xl border border-dashed border-slate-700 bg-[#101827] p-12 text-center">
+        <ShieldCheck size={32} className="mx-auto text-slate-500" />
+        <h3 className="mt-3 font-semibold">No incidents found</h3>
+        <p className="mt-1 text-sm text-slate-400">
+          Incidents will appear here when errors are detected.
+        </p>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {incidents.map((incident) => (
+          <div
+            key={incident._id}
+            className="rounded-xl border border-slate-800 bg-[#101827] p-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="break-words font-semibold">
+                  {incident.title || "Untitled incident"}
+                </h3>
+
+                <p className="mt-2 text-xs text-slate-500">
+                  {incident.occurrenceCount ?? 1} occurrence(s)
+                  {" · "}
+                  {incident.environment || "unknown"} environment
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                    incident.severity === "CRITICAL"
+                      ? "bg-red-500/10 text-red-400"
+                      : incident.severity === "HIGH"
+                        ? "bg-orange-500/10 text-orange-400"
+                        : "bg-amber-500/10 text-amber-400"
+                  }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-400">{item.label}</p>
-                    <Icon size={18} className="text-blue-400" />
-                  </div>
-                  <p className="mt-4 text-2xl font-semibold">{item.value}</p>
-                </div>
-              );
-            })}
+                  {incident.severity || "UNSPECIFIED"}
+                </span>
 
-            <div className="rounded-xl border border-slate-800 bg-[#101827] p-6 sm:col-span-2 lg:col-span-4">
-              <h2 className="font-semibold">Application information</h2>
-              <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs text-slate-500">Application ID</p>
-                  <p className="mt-2 break-all font-mono text-sm text-slate-300">
-                    {application._id}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500">Created</p>
-                  <p className="mt-2 text-sm text-slate-300">
-                    {application.createdAt
-                      ? new Date(application.createdAt).toLocaleString()
-                      : "—"}
-                  </p>
-                </div>
+                <span className="rounded-full bg-slate-700/60 px-2.5 py-1 text-xs capitalize text-slate-300">
+                  {incident.status || "open"}
+                </span>
               </div>
             </div>
-          </section>
-        )}
 
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500">
+              <span>
+                Last seen:{" "}
+                {incident.lastSeen
+                  ? new Date(incident.lastSeen).toLocaleString()
+                  : "—"}
+              </span>
+
+              {incident.serviceId?.name && (
+                <span>Service: {incident.serviceId.name}</span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </section>
+)}
         {activeTab === "services" && (
           <section className="space-y-5">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

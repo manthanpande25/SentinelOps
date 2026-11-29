@@ -4,7 +4,7 @@ import Application from "../models/Application.js";
 
 export const getAnalytics = async (req, res) => {
   try {
-    const { range = "7d", environment } = req.query;
+    const { range = "7d", environment, applicationId } = req.query;
 
     const allowedRanges = ["7d", "30d", "90d"];
 
@@ -15,16 +15,9 @@ export const getAnalytics = async (req, res) => {
       });
     }
 
-    const allowedEnvironments = [
-      "development",
-      "staging",
-      "production",
-    ];
+    const allowedEnvironments = ["development", "staging", "production"];
 
-    if (
-      environment &&
-      !allowedEnvironments.includes(environment)
-    ) {
+    if (environment && !allowedEnvironments.includes(environment)) {
       return res.status(400).json({
         success: false,
         message: "Invalid environment.",
@@ -37,6 +30,23 @@ export const getAnalytics = async (req, res) => {
     }).select("_id");
 
     const applicationIds = applications.map((app) => app._id);
+    // Restrict analytics to one application when requested.
+    let allowedApplicationIds = applicationIds;
+
+    if (applicationId) {
+      const selectedApplication = applicationIds.find(
+        (appId) => String(appId) === applicationId,
+      );
+
+      if (!selectedApplication) {
+        return res.status(404).json({
+          success: false,
+          message: "Application not found.",
+        });
+      }
+
+      allowedApplicationIds = [selectedApplication];
+    }
 
     const days = Number(range.replace("d", ""));
     const startDate = new Date();
@@ -45,12 +55,12 @@ export const getAnalytics = async (req, res) => {
 
     // Shared filters.
     const logMatch = {
-      applicationId: { $in: applicationIds },
+      applicationId: { $in: allowedApplicationIds },
       timestamp: { $gte: startDate, $lte: new Date() },
     };
 
     const incidentMatch = {
-      applicationId: { $in: applicationIds },
+      applicationId: { $in: allowedApplicationIds },
       firstSeen: { $gte: startDate, $lte: new Date() },
     };
 
@@ -92,11 +102,7 @@ export const getAnalytics = async (req, res) => {
             count: { $sum: 1 },
             errors: {
               $sum: {
-                $cond: [
-                  { $in: ["$level", ["ERROR", "FATAL"]] },
-                  1,
-                  0,
-                ],
+                $cond: [{ $in: ["$level", ["ERROR", "FATAL"]] }, 1, 0],
               },
             },
           },
@@ -192,15 +198,13 @@ export const getAnalytics = async (req, res) => {
 
     const totalLogs = Object.values(levels).reduce(
       (total, count) => total + count,
-      0
+      0,
     );
 
     const totalErrors = levels.ERROR + levels.FATAL;
 
     const errorRate =
-      totalLogs > 0
-        ? Number(((totalErrors / totalLogs) * 100).toFixed(2))
-        : 0;
+      totalLogs > 0 ? Number(((totalErrors / totalLogs) * 100).toFixed(2)) : 0;
 
     return res.status(200).json({
       success: true,
@@ -212,7 +216,7 @@ export const getAnalytics = async (req, res) => {
         errorRate,
         totalIncidents: incidentTrends.reduce(
           (total, item) => total + item.count,
-          0
+          0,
         ),
       },
       logLevels: levels,

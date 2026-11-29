@@ -2,6 +2,12 @@
 let clientConfig = null;
 
 export const init = (options = {}) => {
+  if (clientConfig) {
+    throw new Error(
+      "SentinelOps: SDK is already initialized. Call shutdown() before initializing again."
+    );
+  }
+
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw new Error("SentinelOps: init() expects an options object.");
   }
@@ -63,3 +69,7 @@ export const getClientConfig = () => {
 };
 
 export const isInitialized = () => clientConfig !== null;
+
+export const clearClientConfig = () => {
+  clientConfig = null;
+};

@@ -385,24 +385,49 @@ export const ingestLogBatch = async (req, res) => {
   }
 };
 
+
 export const getLogs = async (req, res) => {
   try {
-    const { level, search, environment, page = 1, limit = 20 } = req.query;
+    const {
+      level,
+      search,
+      environment,
+      applicationId,
+      page = 1,
+      limit = 20,
+    } = req.query;
 
-    // Build query using authenticated user's applications
-    const Application = (await import("../models/Application.js")).default;
-
+    // Get only applications owned by the logged-in user.
     const applications = await Application.find({
       userId: req.userId,
     }).select("_id");
 
     const applicationIds = applications.map((app) => app._id);
 
+    // Start with all applications owned by this user.
+    let allowedApplicationIds = applicationIds;
+
+    // If an application is selected, verify ownership.
+    if (applicationId) {
+      const selectedApplication = applicationIds.find(
+        (appId) => String(appId) === applicationId
+      );
+
+      if (!selectedApplication) {
+        return res.status(404).json({
+          success: false,
+          message: "Application not found.",
+        });
+      }
+
+      allowedApplicationIds = [selectedApplication];
+    }
+
     const filter = {
-      applicationId: { $in: applicationIds },
+      applicationId: { $in: allowedApplicationIds },
     };
 
-    // Filter by log level
+    // Filter by log level.
     if (level) {
       const allowedLevels = ["DEBUG", "INFO", "WARN", "ERROR", "FATAL"];
 
@@ -416,9 +441,13 @@ export const getLogs = async (req, res) => {
       filter.level = level;
     }
 
-    // Filter by environment
+    // Filter by environment.
     if (environment) {
-      const allowedEnvironments = ["development", "staging", "production"];
+      const allowedEnvironments = [
+        "development",
+        "staging",
+        "production",
+      ];
 
       if (!allowedEnvironments.includes(environment)) {
         return res.status(400).json({
@@ -429,7 +458,8 @@ export const getLogs = async (req, res) => {
 
       filter.environment = environment;
     }
-    // Search log messages
+
+    // Search log messages.
     if (search) {
       filter.message = {
         $regex: search,
@@ -439,7 +469,6 @@ export const getLogs = async (req, res) => {
 
     const currentPage = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
-
     const skip = (currentPage - 1) * pageSize;
 
     const [logs, total] = await Promise.all([
@@ -458,12 +487,10 @@ export const getLogs = async (req, res) => {
 
       return {
         ...item,
-
         applicationName: item.applicationId?.name || "Unknown Application",
-
         serviceName: item.serviceId?.name || "Unknown Service",
 
-        // Preserve the original IDs for existing frontend functionality.
+        // Preserve IDs for existing frontend functionality.
         applicationId: item.applicationId?._id || item.applicationId,
         serviceId: item.serviceId?._id || item.serviceId,
       };
@@ -486,6 +513,7 @@ export const getLogs = async (req, res) => {
     });
   }
 };
+
 
 export const getLogStats = async (req, res) => {
   try {

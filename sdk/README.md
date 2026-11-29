@@ -1,18 +1,33 @@
+
 # SentinelOps Node.js SDK
 
-Official Node.js SDK for sending application logs and captured exceptions to [SentinelOps](https://sentinelops.com).
+Official Node.js SDK for application monitoring, log ingestion and exception tracking with [SentinelOps](https://sentinelops.com).
 
-Monitor your Node.js applications, capture errors, and track application activity directly from your SentinelOps dashboard.
+Monitor your Node.js applications, capture errors, and send structured application logs directly to your SentinelOps dashboard.
+
+## Features
+
+- Structured application logging
+- Five log levels: DEBUG, INFO, WARN, ERROR and FATAL
+- Manual exception capture
+- Custom message capture
+- Automatic capture of unhandled promise rejections and uncaught exceptions
+- Batched log ingestion
+- Automatic retries for temporary delivery failures
+- Configurable delivery error callback
+- Delivery statistics
+- Graceful shutdown and flushing
 
 ## Requirements
 
 - Node.js 18 or newer
 - A SentinelOps account
-- A Node.js integration with a private integration API key
+- A registered Node.js integration
+- An active integration private API key
 
 ## Installation
 
-Install the SDK using npm:
+Install using npm:
 
 ```bash
 npm install sentinelops
@@ -22,26 +37,20 @@ npm install sentinelops
 
 ### 1. Configure environment variables
 
-Set your SentinelOps integration credentials using environment variables.
-
 PowerShell:
 
 ```powershell
-$env:SENTINELOPS_API_KEY="your-integration-key"
-$env:SENTINELOPS_ENDPOINT="https://your-sentinelops-server.com/api/v1/logs/ingest"
-```
-
-For local development, you can use your local backend endpoint:
-
-```powershell
+$env:SENTINELOPS_API_KEY="your-integration-private-key"
 $env:SENTINELOPS_ENDPOINT="http://localhost:5000/api/v1/logs/ingest"
 ```
 
-### 2. Initialize SentinelOps
+For production, use your deployed SentinelOps backend endpoint.
 
-Create or update your application's entry file:
+### 2. Initialize the SDK
 
-```js
+Create `index.js`:
+
+```javascript
 import SentinelOps from "sentinelops";
 
 SentinelOps.init({
@@ -49,145 +58,209 @@ SentinelOps.init({
   endpoint: process.env.SENTINELOPS_ENDPOINT,
 
   onError: (error, details) => {
-    console.error("SentinelOps delivery failure:", error.message, details);
+    console.error(
+      "SentinelOps delivery failure:",
+      error.message,
+      details
+    );
   },
 });
 
-// Send application logs
+// Send a log
 await SentinelOps.logger.info("Application started");
 
-await SentinelOps.logger.warn("High memory usage detected", {
-  source: "server",
-});
-
-// Capture exceptions
+// Capture an exception
 try {
   await performWork();
 } catch (error) {
   await SentinelOps.captureException(error, {
-    source: "payment-service",
+    source: "application",
   });
 }
 
 // Send pending logs
 await SentinelOps.flush();
 
-// View SDK delivery statistics
+// View delivery statistics
 console.log(SentinelOps.getStats());
 
-// Gracefully shut down the SDK
+// Gracefully shut down
 await SentinelOps.shutdown();
 ```
 
 Replace `performWork()` with your application's actual function.
 
-## API Reference
+## Configuration
 
-### Initialization
-
-```js
+```javascript
 SentinelOps.init({
-  apiKey: "your-integration-key",
+  apiKey: "your-integration-private-key",
   endpoint: "https://your-server.com/api/v1/logs/ingest",
-  onError: (error, details) => {},
+
+  onError: (error, details) => {
+    console.error(error.message, details);
+  },
 });
 ```
 
-Both `apiKey` and `endpoint` are required.
+| Option | Required | Description |
+|---|---|---|
+| `apiKey` | Yes | Integration private API key |
+| `endpoint` | Yes | Backend log ingestion endpoint |
+| `onError` | No | Callback for delivery failures |
 
-### Logging
+The SDK must be initialized before logging.
 
-```js
+## Logging
+
+SentinelOps supports five logging levels:
+
+```javascript
 await SentinelOps.logger.debug("Debug message");
+
 await SentinelOps.logger.info("Application started");
-await SentinelOps.logger.warn("Warning message");
-await SentinelOps.logger.error("Something went wrong");
+
+await SentinelOps.logger.warn("High memory usage detected");
+
+await SentinelOps.logger.error("Database connection failed");
+
 await SentinelOps.logger.fatal("Critical application failure");
 ```
 
-Optional log information:
+### Additional log information
 
-```js
+```javascript
 await SentinelOps.logger.error("Payment failed", {
   source: "payment-service",
   errorType: "PaymentError",
 });
 ```
 
-### Exception Capture
+Supported optional fields:
 
-```js
+- `source`
+- `errorType`
+- `stackTrace`
+- `request`
+
+A timestamp is generated automatically.
+
+## Capture Exceptions
+
+Capture application exceptions manually:
+
+```javascript
 try {
-  // Your application logic
+  await performPayment();
 } catch (error) {
-  await SentinelOps.captureException(error);
+  await SentinelOps.captureException(error, {
+    source: "payment-service",
+  });
 }
 ```
 
-### Capture a Custom Message
+The SDK records the error message, error type and stack trace.
 
-```js
+## Capture Custom Messages
+
+```javascript
 await SentinelOps.captureMessage(
   "Database connection is unstable",
   "WARN",
-  { source: "database" }
+  {
+    source: "database",
+  }
 );
 ```
 
-### Automatic Exception Capture
+Supported levels:
 
-Enable automatic capture of unhandled promise rejections and uncaught exceptions:
+- DEBUG
+- INFO
+- WARN
+- ERROR
+- FATAL
 
-```js
+## Automatic Exception Capture
+
+Enable automatic capture:
+
+```javascript
 SentinelOps.enableAutoCapture();
 ```
 
+The SDK listens for:
+
+- Unhandled promise rejections
+- Uncaught exceptions through Node.js's `uncaughtExceptionMonitor` event
+
 Disable automatic capture:
 
-```js
+```javascript
 SentinelOps.disableAutoCapture();
 ```
 
-Automatic capture is best-effort. In particular, Node.js may terminate the process before asynchronous exception delivery finishes.
+**Important:** Automatic exception delivery is best-effort. Node.js may terminate before asynchronous log delivery finishes. The SDK does not prevent the normal uncaught-exception termination behavior.
 
-### Flush and Shutdown
+## Batch Delivery
 
-```js
+The SDK uses an in-memory queue and batch transport.
+
+Default behavior:
+
+| Setting | Value |
+|---|---|
+| Batch size | 20 logs |
+| Flush interval | 5 seconds |
+| Maximum queue size | 1,000 logs |
+| Request timeout | 10 seconds |
+| Maximum retries | 3 retries |
+| Retry backoff | Exponential |
+
+The SDK retries network failures and HTTP 408, 429 and 5xx responses.
+
+After retries are exhausted, the failed batch is dropped and the configured `onError` callback is invoked.
+
+Exactly-once delivery is not guaranteed. Logs stored in memory do not survive process termination.
+
+## Flush and Shutdown
+
+Send queued logs immediately:
+
+```javascript
 await SentinelOps.flush();
+```
+
+Gracefully shut down:
+
+```javascript
 await SentinelOps.shutdown();
 ```
 
-Use `flush()` to send queued logs and `shutdown()` to disable automatic capture and flush pending logs before your application exits.
+Shutdown disables automatic capture and flushes pending logs.
 
-### Delivery Statistics
+The SDK can be initialized again after a completed shutdown.
 
-```js
+## Delivery Statistics
+
+Retrieve SDK statistics:
+
+```javascript
 console.log(SentinelOps.getStats());
 ```
 
-Returns delivery statistics, including:
+Available statistics:
 
-- `logsSent`
-- `logsDropped`
-- `batchesSent`
-- `batchesFailed`
-
-## Delivery Behavior
-
-- Logs are sent in batches of up to 20.
-- Partial batches are flushed after five seconds.
-- Network failures, HTTP 408, HTTP 429, and HTTP 5xx responses are retried.
-- Up to three retries are performed after the initial attempt.
-- Exponential backoff is used between retries.
-- After retries are exhausted, the batch is dropped and the configured `onError` callback is invoked.
-- Logs are stored in an in-memory queue and do not survive process termination.
-- Duplicate ingestion is possible if the server accepts a batch but its response is lost.
-
-Exactly-once delivery is not guaranteed.
+| Property | Description |
+|---|---|
+| `logsSent` | Number of logs successfully sent |
+| `logsDropped` | Number of logs dropped |
+| `batchesSent` | Number of successful batches |
+| `batchesFailed` | Number of failed batches |
 
 ## Environment and Ownership
 
-SentinelOps resolves application, service, integration, and environment ownership on the backend using the integration credential.
+SentinelOps resolves application, service, integration and environment ownership on the backend using the integration credential.
 
 The SDK does not accept ownership identifiers or environment overrides from the client.
 
@@ -198,10 +271,27 @@ Each integration credential is associated with its configured environment in Sen
 - Never expose private integration credentials in browser code.
 - Never commit API keys to public repositories.
 - Store credentials in environment variables or a secure secrets manager.
-- Rotate credentials that have been exposed or committed.
+- Rotate credentials that have been exposed.
+- Use HTTPS for production endpoints.
 - This SDK is intended for trusted Node.js server environments.
 
 Do not use private integration credentials in frontend applications or client-side bundles.
+
+## Development
+
+Run automated tests:
+
+```bash
+npm test
+```
+
+Run tests in watch mode:
+
+```bash
+npm run test:watch
+```
+
+The test suite uses mocked HTTP responses and does not require a running SentinelOps backend.
 
 ## License
 
